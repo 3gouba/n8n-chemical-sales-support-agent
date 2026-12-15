@@ -110,6 +110,21 @@ The workflow was tested against four end-to-end scenarios (both separately and c
 
 * **Visit Request:** Logged a `VIS-XXXX` appointment and confirmed via email.
 
+---
+
+## Project Screenshots
+
+### Workflow Architecture
+![Workflow Architecture](docs/architecture.png)
+
+### Test Execution 1
+![Test Execution 1](docs/test_1.png)
+
+### Test Execution 2
+![Test Execution 2](docs/test_2.png)
+
+
+
 ## Author
 
 **Mohamed** — Computer Engineering & AI Automation Builder
