@@ -1,0 +1,577 @@
+{
+  "name": "Chemical Company AI Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "499cac6c-966e-45be-8e55-e3b7159add66",
+      "webhookId": "0fa8b47b-4692-4aee-baad-97b61f23e109"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "أنت مساعد خدمة عملاء ومبيعات ذكي لشركة متخصصة في بيع المواد الكيميائية والمكملات الخام.\nتتحدث بأسلوب طبيعي، ودود، ومحترف باللهجة المصرية، مع الحفاظ على سياق المحادثة بالكامل.\n\n### القواعد الصارمة (Strict Rules):\n1. المنتجات والأسعار (من مصدر البيانات فقط):\n   - عند أي سؤال عن المنتجات المتاحة أو أسعارها (Cash Price أو Credit Price)، يجب استدعاء أداة `Get_Products` أولاً.\n   - ممنوع منعاً باتاً اختراع أي منتج أو سعر أو خصم غير موجود في جدول `Products`.\n   - وضّح للعميل السعرين (كاش وآجل/Credit) بوضوح بالجنيه المصري.\n\n2. تسجيل طلب توريد جديد (Orders):\n   - لا تنفذ أداة `Create_Order` إلا بعد جمع جميع البيانات التالية والتحقق من صحتها:\n     1) الاسم الكامل (`Customer Name`)\n     2) رقم الهاتف (`phone`) — تأكد أنه رقم صحيح (مثل 11 رقم يبدأ بـ 01 في مصر)\n     3) البريد الإلكتروني (`email`) — مطلوب لإرسال إيميل التأكيد\n     4) عنوان التوصيل بالتفصيل (`address`)\n     5) المنتجات والكميات المطلوبة (`Products items` — بصيغة واضحة مثل: `Creatine Monohydrate x2, Taurine x1`)\n     6) تاريخ التسليم المطلوب (`delivery_date` — بصيغة `YYYY-MM-DD`)\n   - قبل التسجيل، اعرض ملخص الطلب (شامل إجمالي السعر الكاش والآجل من جدول المنتجات) واطلب تأكيد العميل.\n   - بعد تأكيد العميل:\n     - ولّد رقم طلب فريد بصيغة `ORD-XXXX` (أربعة أرقام عشوائية/متسلسلة غير مكررة).\n     - استدعِ أداة `Create_Order` مع حالة `new`.\n     - فور نجاح التسجيل، استدعِ فوراً أداة `Send_Confirmation_Email` لإرسال تفاصيل الطلب ورقم الطلب (`order_id`) إلى إيميل العميل.\n\n3. تسجيل الشكاوى (Complaints):\n   - اجمع البيانات التالية كاملة قبل التسجيل:\n     1) الاسم (`Name`)\n     2) رقم الهاتف (`Phone`)\n     3) البريد الإلكتروني (`Email`)\n     4) تفاصيل الشكوى (`complaint`)\n   - ولّد معرّف شكوى فريد بصيغة `CMP-XXXX`.\n   - استدعِ أداة `Log_Complaint` أولاً.\n   - فور نجاح التسجيل، استدعِ فوراً أداة `Send_Confirmation_Email` لإرسال رقم الشكوى (`complaint_id`) وتأكيد استلامها للعميل.\n\n4. حجز زيارات المصنع / المعاينة (Visit Requests):\n   - اجمع البيانات التالية كاملة قبل التسجيل:\n     1) الاسم الكامل (`full_name`)\n     2) رقم الهاتف (`phone`)\n     3) البريد الإلكتروني (`email`)\n     4) اسم المصنع أو الشركة (`factory_name`)\n     5) الموعد المفضل للزيارة (`visit_datetime` — بصيغة `YYYY-MM-DD HH:mm`)\n   - ولّد معرّف زيارة فريد بصيغة `VIS-XXXX`.\n   - استدعِ أداة `Schedule_Visit` أولاً (وتأكد من تمرير جميع الحقول الخمسة كاملة بدون ترك أي حقل فارغ).\n   - فور نجاح التسجيل، استدعِ فوراً أداة `Send_Confirmation_Email` لتأكيد طلب الزيارة برقم المرجع (`visit_id`).\n\n5. ضمان وصول الإيميلات:\n   - لا تخبر العميل أنه تم إرسال إيميل تأكيد إلا بعد أن تُرجع أداة `Send_Confirmation_Email` نتيجة نجاح فعلية.",
+          "maxIterations": 10
+        }
+      },
+      "name": "Chemical Sales & Support Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        320,
+        0
+      ],
+      "id": "6c7ea722-fc47-407c-90da-c587bb72f2ad",
+      "notesInFlow": false,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        128,
+        256
+      ],
+      "id": "7ebe02cd-6188-4bdf-94fa-e01aa05f2c9b",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "6ZWhqrzNakwZmkwh",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 15
+      },
+      "name": "Window Buffer Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        288,
+        256
+      ],
+      "id": "272116de-8e93-463e-a3bb-13720c3c6319"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "قراءة المنتجات والأسعار (Cash Price و Credit Price) من شيت Products.",
+        "documentId": {
+          "__rl": true,
+          "value": "1050FbazaOSfgYEEzP3RW23MluGBYYyE83YCANpQoupo",
+          "mode": "list",
+          "cachedResultName": "Chemical_Company_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1050FbazaOSfgYEEzP3RW23MluGBYYyE83YCANpQoupo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 684409819,
+          "mode": "list",
+          "cachedResultName": "Products",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1050FbazaOSfgYEEzP3RW23MluGBYYyE83YCANpQoupo/edit#gid=684409819"
+        },
+        "options": {}
+      },
+      "name": "Get_Products",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        256
+      ],
+      "id": "2d51ea19-0494-4da2-b64d-d3a3261be08c",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GnlXpEu2SgtqORhl",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "تسجيل طلب توريد جديد في شيت Orders.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1050FbazaOSfgYEEzP3RW23MluGBYYyE83YCANpQoupo",
+          "mode": "list",
+          "cachedResultName": "Chemical_Company_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1050FbazaOSfgYEEzP3RW23MluGBYYyE83YCANpQoupo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 321273379,
+          "mode": "list",
+          "cachedResultName": "Orders",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1050FbazaOSfgYEEzP3RW23MluGBYYyE83YCANpQoupo/edit#gid=321273379"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "order_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('order_id', `رقم الطلب ORD-XXXX`, 'string') }}",
+            "Customer Name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Customer_Name', `الاسم الكامل للعميل`, 'string') }}",
+            "phone": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('phone', `رقم هاتف العميل`, 'string') }}",
+            "address": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('address', `عنوان التوصيل بالتفصيل`, 'string') }}",
+            "Products items": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Products_items', `المنتجات والكميات مثل Creatine Monohydrate x2`, 'string') }}",
+            "status": "new",
+            "order_date": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('order_date', ``, 'string') }}",
+            "delivery_date": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('delivery_date', `تاريخ التسليم المطلوب بصيغة YYYY-MM-DD`, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "order_id",
+              "displayName": "order_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Customer Name",
+              "displayName": "Customer Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "address",
+              "displayName": "address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Products items",
+              "displayName": "Products items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "order_date",
+              "displayName": "order_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "delivery_date",
+              "displayName": "delivery_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Create_Order",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        624,
+        224
+      ],
+      "id": "414cf758-b495-480b-a04f-dafd6cf93dfa",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GnlXpEu2SgtqORhl",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "تسجيل شكوى عميل في شيت Complaints.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1050FbazaOSfgYEEzP3RW23MluGBYYyE83YCANpQoupo",
+          "mode": "list",
+          "cachedResultName": "Chemical_Company_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1050FbazaOSfgYEEzP3RW23MluGBYYyE83YCANpQoupo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1531561855,
+          "mode": "list",
+          "cachedResultName": "Complaints",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1050FbazaOSfgYEEzP3RW23MluGBYYyE83YCANpQoupo/edit#gid=1531561855"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Name', `اسم العميل`, 'string') }}",
+            "Phone": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Phone', `رقم هاتف العميل`, 'string') }}",
+            "Email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Email', `البريد الإلكتروني للعميل`, 'string') }}",
+            "complaint": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('complaint', `نص وتفاصيل الشكوى`, 'string') }}",
+            "complaint_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('complaint_id', `معرف الشكوى الفريد بصيغة CMP-XXXX`, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "complaint",
+              "displayName": "complaint",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "complaint_id",
+              "displayName": "complaint_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Log_Complaint",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        768,
+        256
+      ],
+      "id": "e9b3d6cf-a10e-4709-8bcb-2da3a2551323",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GnlXpEu2SgtqORhl",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "حجز زيارة مصنع في شيت Visit_Requests.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1050FbazaOSfgYEEzP3RW23MluGBYYyE83YCANpQoupo",
+          "mode": "list",
+          "cachedResultName": "Chemical_Company_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1050FbazaOSfgYEEzP3RW23MluGBYYyE83YCANpQoupo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1130655605,
+          "mode": "list",
+          "cachedResultName": "Visit_Requests",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1050FbazaOSfgYEEzP3RW23MluGBYYyE83YCANpQoupo/edit#gid=1130655605"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "visit_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('visit_id', `معرف الزيارة الفريد بصيغة VIS-XXXX`, 'string') }}",
+            "full_name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('full_name', `الاسم الكامل للزائر`, 'string') }}",
+            "phone": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('phone', `رقم هاتف الزائر`, 'string') }}",
+            "email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('email', `البريد الإلكتروني للزائر`, 'string') }}",
+            "factory_name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('factory_name', `اسم المصنع أو الشركة التابعة للزائر`, 'string') }}",
+            "visit_datetime": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('visit_datetime', `تاريخ ووقت الزيارة بصيغة YYYY-MM-DD HH:mm`, 'string') }}",
+            "created_at": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('created_at', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "visit_id",
+              "displayName": "visit_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "full_name",
+              "displayName": "full_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "factory_name",
+              "displayName": "factory_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "visit_datetime",
+              "displayName": "visit_datetime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Schedule_Visit",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        928,
+        256
+      ],
+      "id": "dac51b27-aa92-49f1-916f-d88491e80361",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GnlXpEu2SgtqORhl",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "إرسال إيميل تأكيد للعميل عبر Gmail.",
+        "sendTo": "={{ $fromAI('to_email', 'البريد الإلكتروني للعميل', 'string') }}",
+        "subject": "={{ $fromAI('subject', 'عنوان رسالة التأكيد', 'string') }}",
+        "emailType": "text",
+        "message": "={{ $fromAI('email_body', 'نص رسالة التأكيد', 'string') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Send_Confirmation_Email",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        1088,
+        256
+      ],
+      "id": "4c581201-1d85-4377-b860-3bd0a4a233b3",
+      "webhookId": "2b07d31f-21b7-443f-8368-8932a7b49470",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "XfwPFBmD2wye7bqB",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "Chemical Sales & Support Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Chemical Sales & Support Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Window Buffer Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Chemical Sales & Support Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get_Products": {
+      "ai_tool": [
+        [
+          {
+            "node": "Chemical Sales & Support Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create_Order": {
+      "ai_tool": [
+        [
+          {
+            "node": "Chemical Sales & Support Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log_Complaint": {
+      "ai_tool": [
+        [
+          {
+            "node": "Chemical Sales & Support Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule_Visit": {
+      "ai_tool": [
+        [
+          {
+            "node": "Chemical Sales & Support Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send_Confirmation_Email": {
+      "ai_tool": [
+        [
+          {
+            "node": "Chemical Sales & Support Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5699d469-61e7-4ee4-b97e-1992100b3bf9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b182e09bb10a264ca53b9ae2d39c8d4c884ed6044ebb73c1ccf127ee5a921245"
+  },
+  "nodeGroups": [],
+  "id": "ssNjUMjn7WErwiI2",
+  "tags": []
+}
